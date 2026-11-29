@@ -26,16 +26,26 @@ const currentUserRole = computed(() => {
 });
 
 const isAdmin = computed(() => currentUserRole.value === 'admin');
+const isSubAdmin = computed(() => currentUserRole.value === 'sub_admin');
+const canManageGroup = computed(() => isAdmin.value || isSubAdmin.value);
 
 const getMembers = computed(() => {
   if (!props.conversation) return [];
-  // Sort so admin is first, then by name
   return [...props.conversation.participants].sort((a, b) => {
-    if (a.role === 'admin' && b.role !== 'admin') return -1;
-    if (a.role !== 'admin' && b.role === 'admin') return 1;
+    const roleRank = { admin: 1, sub_admin: 2, member: 3 };
+    const rankA = roleRank[a.role] || 3;
+    const rankB = roleRank[b.role] || 3;
+    if (rankA !== rankB) return rankA - rankB;
     return a.user.name.localeCompare(b.user.name);
   });
 });
+
+const canRemove = (participant) => {
+  if (participant.user.id === authStore.user?.id) return false;
+  if (isAdmin.value) return true;
+  if (isSubAdmin.value && participant.role === 'member') return true;
+  return false;
+};
 
 const handleRemoveMember = async (userId) => {
   if (!confirm('Bạn có chắc chắn muốn xoá thành viên này khỏi nhóm?')) return;
@@ -46,6 +56,26 @@ const handleRemoveMember = async (userId) => {
     alert('Không thể xoá thành viên. Vui lòng thử lại.');
   } finally {
     isRemoving.value = false;
+  }
+};
+
+const handleToggleSubAdmin = async (participant) => {
+  const newRole = participant.role === 'sub_admin' ? 'member' : 'sub_admin';
+  const actionText = newRole === 'sub_admin' ? 'bổ nhiệm làm Phó nhóm' : 'hạ về Thành viên';
+  if (!confirm(`Bạn có chắc muốn ${actionText} cho ${participant.user.name}?`)) return;
+  try {
+    await chatStore.updateGroupMemberRole(props.conversation.id, participant.user.id, newRole);
+  } catch (error) {
+    alert('Không thể cập nhật quyền thành viên.');
+  }
+};
+
+const handleTransferAdmin = async (participant) => {
+  if (!confirm(`Bạn có chắc muốn chuyển quyền Trưởng nhóm cho ${participant.user.name}? Bạn sẽ tự động trở thành Phó nhóm.`)) return;
+  try {
+    await chatStore.updateGroupMemberRole(props.conversation.id, participant.user.id, 'admin');
+  } catch (error) {
+    alert('Không thể chuyển nhượng quyền Trưởng nhóm.');
   }
 };
 
@@ -131,7 +161,7 @@ const handleUpdateGroup = async () => {
           <p class="text-sm opacity-60 mb-3" :style="themeStore.isDark ? 'color: #a1a1aa;' : 'color: #52525b;'">
             {{ getMembers.length }} thành viên
           </p>
-          <button v-if="isAdmin" @click="startEditing" class="px-4 py-1.5 rounded-full text-xs font-medium transition-colors" :style="themeStore.isDark ? 'background: rgba(255,255,255,0.1); color: #fff;' : 'background: rgba(0,0,0,0.05); color: #1d1d1f;'">
+          <button v-if="canManageGroup" @click="startEditing" class="px-4 py-1.5 rounded-full text-xs font-medium transition-colors" :style="themeStore.isDark ? 'background: rgba(255,255,255,0.1); color: #fff;' : 'background: rgba(0,0,0,0.05); color: #1d1d1f;'">
             Chỉnh sửa nhóm
           </button>
         </div>
@@ -186,21 +216,44 @@ const handleUpdateGroup = async () => {
               <div class="min-w-0">
                 <p class="text-sm font-medium truncate flex items-center gap-2" :style="themeStore.isDark ? 'color: #fff;' : 'color: #1d1d1f;'">
                   {{ participant.user.id === authStore.user?.id ? 'Bạn' : participant.user.name }}
-                  <span v-if="participant.role === 'admin'" class="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">Admin</span>
+                  <span v-if="participant.role === 'admin'" class="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">Trưởng nhóm</span>
+                  <span v-else-if="participant.role === 'sub_admin'" class="text-[9px] bg-teal-100 text-teal-700 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">Phó nhóm</span>
                 </p>
                 <p class="text-[11px] truncate opacity-60" :style="themeStore.isDark ? 'color: #a1a1aa;' : 'color: #52525b;'">@{{ participant.user.username }}</p>
               </div>
             </div>
             
-            <button 
-              v-if="isAdmin && participant.user.id !== authStore.user?.id" 
-              @click="handleRemoveMember(participant.user.id)"
-              class="p-1.5 text-red-500 rounded-md hover:bg-red-500/10 transition-colors flex-shrink-0 ml-2"
-              title="Xoá thành viên"
-              :disabled="isRemoving"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-            </button>
+            <div class="flex items-center gap-1">
+              <!-- Admin actions for other members -->
+              <template v-if="isAdmin && participant.user.id !== authStore.user?.id">
+                <button 
+                  @click="handleToggleSubAdmin(participant)"
+                  class="px-2 py-1 text-[11px] rounded transition-colors"
+                  :class="participant.role === 'sub_admin' ? 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20' : 'bg-teal-500/10 text-teal-600 hover:bg-teal-500/20'"
+                  :title="participant.role === 'sub_admin' ? 'Hạ về Thành viên' : 'Bổ nhiệm Phó nhóm'"
+                >
+                  {{ participant.role === 'sub_admin' ? 'Bãi nhiệm' : 'Bổ nhiệm' }}
+                </button>
+                <button 
+                  @click="handleTransferAdmin(participant)"
+                  class="p-1 text-blue-500 rounded hover:bg-blue-500/10 transition-colors"
+                  title="Chuyển quyền Trưởng nhóm"
+                >
+                  👑
+                </button>
+              </template>
+
+              <!-- Remove member button -->
+              <button 
+                v-if="canRemove(participant)" 
+                @click="handleRemoveMember(participant.user.id)"
+                class="p-1.5 text-red-500 rounded-md hover:bg-red-500/10 transition-colors flex-shrink-0"
+                title="Xoá thành viên"
+                :disabled="isRemoving"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+              </button>
+            </div>
           </div>
         </div>
       </div>

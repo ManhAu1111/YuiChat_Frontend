@@ -47,16 +47,17 @@ const handleLoginSuccess = async (response) => {
   <div class="w-full">
     <!-- Mobile Logo & Header -->
     <div class="text-center md:text-left mb-10">
-      <div class="md:hidden inline-flex items-center justify-center w-16 h-16 rounded-[20px] bg-[#1d1d1f] border border-white/10 mb-6 shadow-xl">
-        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+      <div class="md:hidden inline-flex items-center justify-center w-16 h-16 rounded-[20px] mb-6 shadow-xl"
+           style="background: var(--accent-color); box-shadow: 0 8px 24px var(--accent-light);">
+        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
         </svg>
       </div>
       <h2 class="font-display text-white font-semibold mb-2 text-3xl tracking-tight transition-all duration-300">
-        YuiChat
+        Chào mừng trở lại
       </h2>
       <p class="text-[15px] font-light text-white/50 transition-all duration-300">
-        Đăng nhập để bắt đầu trò chuyện
+        Đăng nhập vào tài khoản YuiChat của bạn
       </p>
     </div>
 
@@ -78,7 +79,7 @@ const handleLoginSuccess = async (response) => {
       <div class="space-y-1.5">
         <div class="flex items-center justify-between">
           <label for="password-input" class="block text-[13px] font-medium text-white/70">Mật khẩu</label>
-          <a href="#" @click.prevent="emit('switch-mode', 'forgot-password')" class="text-[13px] text-blue-400 hover:opacity-80 transition-opacity">Quên mật khẩu?</a>
+          <a href="#" @click.prevent="emit('switch-mode', 'forgot-password')" class="text-[13px] font-medium hover:opacity-80 transition-opacity" style="color: var(--accent-color);">Quên mật khẩu?</a>
         </div>
         <div class="relative">
           <input id="password-input" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required placeholder="••••••••" class="apple-input w-full pr-12"/>
@@ -109,7 +110,7 @@ const handleLoginSuccess = async (response) => {
 
       <!-- Mode Toggle -->
       <div class="text-center pt-3">
-        <button type="button" @click="emit('switch-mode', 'register')" class="text-[14px] font-medium text-blue-400 hover:opacity-80 transition-opacity">
+        <button type="button" @click="emit('switch-mode', 'register')" class="text-[14px] font-medium hover:opacity-80 transition-opacity" style="color: var(--accent-color);">
           Chưa có tài khoản? Đăng ký ngay
         </button>
       </div>

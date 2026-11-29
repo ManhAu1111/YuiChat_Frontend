@@ -56,24 +56,27 @@ const handleClick = () => {
 
 <template>
   <div
-    class="flex items-start gap-3 rounded-[12px] transition-all relative cursor-pointer"
+    class="flex items-start gap-3 rounded-[14px] transition-all relative cursor-pointer"
     :class="[
-      compact ? 'p-3' : 'p-4',
-      !noti.read_at && !compact ? (themeStore.isDark ? 'ring-1 ring-apple-blue' : 'ring-1 ring-blue-500/20') : ''
+      compact ? 'p-3' : 'p-4'
     ]"
-    :style="themeStore.isDark ? 'background: #272729; box-shadow: rgba(0,0,0,0.5) 0 2px 8px 0;' : 'background: #ffffff; box-shadow: rgba(0,0,0,0.06) 0 1px 4px 0;'"
+    :style="!noti.read_at && !compact
+      ? 'background: var(--bg-secondary); border: 1.5px solid var(--accent-color);'
+      : 'background: var(--bg-secondary); border: 1px solid var(--border-color);'"
     @click="handleClick"
   >
     <!-- Unread dot -->
-    <div v-if="!noti.read_at && !compact" class="absolute top-4 right-4 w-2 h-2 rounded-full"
-         :style="themeStore.isDark ? 'background: #2997ff;' : 'background: #0071e3;'"></div>
+    <div v-if="!noti.read_at && !compact" class="absolute top-4 right-4 w-2.5 h-2.5 rounded-full"
+         style="background: var(--accent-color);"></div>
 
     <!-- Avatar -->
     <img
       :src="getAvatar(noti)"
       alt="avatar"
+      referrerpolicy="no-referrer"
       class="rounded-full object-cover flex-shrink-0"
       :class="compact ? 'w-9 h-9' : 'w-10 h-10'"
+      style="background: var(--hover-bg);"
     />
 
     <!-- Content -->

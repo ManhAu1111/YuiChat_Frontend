@@ -7,10 +7,13 @@ export const useThemeStore = defineStore('theme', () => {
   
   // colorTheme: 'matcha', 'amethyst', 'sunset', 'blue'
   const colorTheme = ref(localStorage.getItem('color_theme') || 'matcha');
+
+  // Accessibility preferences
+  const reduceMotion = ref(localStorage.getItem('reduce_motion') === 'true');
+  const highContrast = ref(localStorage.getItem('high_contrast') === 'true');
   
   const systemIsDark = ref(window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-  // Lắng nghe sự thay đổi giao diện từ hệ thống
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
     systemIsDark.value = e.matches;
     applyTheme();
@@ -25,15 +28,15 @@ export const useThemeStore = defineStore('theme', () => {
   const applyTheme = () => {
     const html = document.documentElement;
     
-    // Apply Mode
     if (isDark.value) {
       html.classList.add('dark');
     } else {
       html.classList.remove('dark');
     }
     
-    // Apply Color Theme
     html.setAttribute('data-theme', colorTheme.value);
+    html.classList.toggle('reduce-motion', reduceMotion.value);
+    html.classList.toggle('high-contrast', highContrast.value);
   };
 
   const setMode = (newMode) => {
@@ -48,15 +51,30 @@ export const useThemeStore = defineStore('theme', () => {
     applyTheme();
   };
 
-  // Khởi tạo áp dụng theme ban đầu
+  const toggleReduceMotion = () => {
+    reduceMotion.value = !reduceMotion.value;
+    localStorage.setItem('reduce_motion', String(reduceMotion.value));
+    applyTheme();
+  };
+
+  const toggleHighContrast = () => {
+    highContrast.value = !highContrast.value;
+    localStorage.setItem('high_contrast', String(highContrast.value));
+    applyTheme();
+  };
+
   applyTheme();
 
   return {
     mode,
     colorTheme,
+    reduceMotion,
+    highContrast,
     isDark,
     setMode,
     setColorTheme,
+    toggleReduceMotion,
+    toggleHighContrast,
     applyTheme
   };
 });

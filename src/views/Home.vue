@@ -95,12 +95,24 @@ onMounted(async () => {
       style="background: var(--bg-secondary); border-right: 1px solid var(--border-color);"
     >
       <!-- Sidebar Header -->
-      <div class="flex items-center px-5 h-[68px] flex-shrink-0 transition-colors duration-300 relative z-10"
+      <div class="flex items-center justify-between px-5 h-[68px] flex-shrink-0 transition-colors duration-300 relative z-10"
            style="background: var(--glass-bg); border-bottom: 1px solid var(--glass-border); backdrop-filter: saturate(180%) blur(20px);">
-        <h1 class="font-display font-semibold transition-colors duration-300"
-            style="font-size: 21px; letter-spacing: -0.4px; color: var(--text-primary);">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-[11px] flex items-center justify-center shadow-sm transition-colors duration-300"
+               style="background: var(--accent-color); box-shadow: 0 3px 10px var(--accent-light);">
+            <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/>
+            </svg>
+          </div>
+          <h1 class="font-display font-bold transition-colors duration-300"
+              style="font-size: 21px; letter-spacing: -0.4px; color: var(--text-primary);">
+            Tin nhắn
+          </h1>
+        </div>
+        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full transition-colors duration-300"
+              style="background: var(--accent-light); color: var(--accent-color);">
           YuiChat
-        </h1>
+        </span>
       </div>
 
       <!-- Chat List fills remaining space -->

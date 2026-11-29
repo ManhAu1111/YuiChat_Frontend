@@ -56,6 +56,11 @@ const lastMessageText = computed(() => {
     senderName = nameParts[nameParts.length - 1];
   }
 
+  // Handle recalled message
+  if (msg.is_recalled || msg.deleted_at) {
+    return `${senderName} đã thu hồi một tin nhắn`;
+  }
+
   // Handle attachments
   const hasAttachments = msg.attachments && msg.attachments.length > 0;
   const isImage = msg.type === 'image' || (hasAttachments && msg.attachments[0].file_type?.startsWith('image/'));

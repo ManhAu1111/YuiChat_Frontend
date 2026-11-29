@@ -166,6 +166,10 @@ export const useChatStore = defineStore('chat', {
                 }
             }
           })
+          .listen('MessageUpdated', (e) => {
+            const updatedMsg = e.message || e;
+            this.applyUpdatedMessage(updatedMsg);
+          })
           .listenForWhisper('typing', (e) => {
             this.setTypingState(conversationId, e.user, e.typing);
           });
@@ -301,6 +305,23 @@ export const useChatStore = defineStore('chat', {
         }
       } catch (error) {
         console.error('Lỗi xoá thành viên:', error);
+        throw error;
+      }
+    },
+
+    async updateGroupMemberRole(conversationId, userId, role) {
+      try {
+        const response = await api.patch(`/groups/${conversationId}/members/${userId}/role`, { role });
+        const updatedConversation = response.data.conversation;
+        if (updatedConversation) {
+          const index = this.conversations.findIndex(c => c.id === conversationId);
+          if (index !== -1) {
+            this.conversations[index] = updatedConversation;
+          }
+        }
+        return response.data;
+      } catch (error) {
+        console.error('Lỗi phân quyền thành viên:', error);
         throw error;
       }
     },
@@ -592,6 +613,70 @@ export const useChatStore = defineStore('chat', {
         return response.data;
       } catch (error) {
         console.error('Lỗi chuyển tiếp tin nhắn:', error);
+        throw error;
+      }
+    },
+
+    applyUpdatedMessage(updatedMsg) {
+      if (!updatedMsg) return;
+      const msgId = String(updatedMsg._id || updatedMsg.id);
+      const convId = updatedMsg.conversation_id;
+
+      // 1. Cập nhật trong messagesCache
+      if (convId && this.messagesCache[convId]) {
+        const idx = this.messagesCache[convId].findIndex(m => String(m._id || m.id) === msgId);
+        if (idx !== -1) {
+          this.messagesCache[convId][idx] = {
+            ...this.messagesCache[convId][idx],
+            ...updatedMsg,
+          };
+        }
+      }
+
+      // 2. Cập nhật last_message trong danh sách conversations
+      const convIndex = this.conversations.findIndex(c => c.id === convId);
+      if (convIndex !== -1 && this.conversations[convIndex].last_message) {
+        const lastMsgId = String(this.conversations[convIndex].last_message._id || this.conversations[convIndex].last_message.id);
+        if (lastMsgId === msgId) {
+          this.conversations[convIndex].last_message = {
+            ...this.conversations[convIndex].last_message,
+            ...updatedMsg,
+          };
+        }
+      }
+    },
+
+    async editMessage(messageId, newContent) {
+      try {
+        const response = await api.put(`/messages/${messageId}`, { content: newContent });
+        this.applyUpdatedMessage(response.data);
+        return response.data;
+      } catch (error) {
+        console.error('Lỗi chỉnh sửa tin nhắn:', error);
+        throw error;
+      }
+    },
+
+    async recallMessage(messageId) {
+      try {
+        const response = await api.delete(`/messages/${messageId}`);
+        const updatedMsg = response.data?.data || response.data;
+        if (updatedMsg && (updatedMsg._id || updatedMsg.id)) {
+          this.applyUpdatedMessage(updatedMsg);
+        }
+        return response.data;
+      } catch (error) {
+        console.error('Lỗi thu hồi tin nhắn:', error);
+        throw error;
+      }
+    },
+
+    async fetchMessageHistory(messageId) {
+      try {
+        const response = await api.get(`/messages/${messageId}/history`);
+        return response.data;
+      } catch (error) {
+        console.error('Lỗi lấy lịch sử tin nhắn:', error);
         throw error;
       }
     }

@@ -25,7 +25,7 @@ const options = [
 const colorThemes = [
   { id: 'matcha', label: 'Matcha', color: '#10b981' },
   { id: 'amethyst', label: 'Amethyst', color: '#8b5cf6' },
-  { id: 'sunset', label: 'Sunset', color: '#f97316' },
+  { id: 'sunset', label: 'Sunset', color: '#f43f5e' },
   { id: 'blue', label: 'Mặc định', color: '#0071e3' },
 ];
 </script>
@@ -276,10 +276,17 @@ const colorThemes = [
                 Tắt các hiệu ứng hoạt ảnh động để tối ưu hiệu suất.
               </p>
             </div>
-            <!-- Switch giả lập -->
-            <button class="w-11 h-6 rounded-full transition-colors duration-200 p-0.5 flex items-center"
-                    style="background: var(--hover-bg);">
-              <div class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-0"></div>
+            <!-- Switch thực tế -->
+            <button
+              type="button"
+              @click="themeStore.toggleReduceMotion()"
+              class="w-11 h-6 rounded-full transition-colors duration-200 p-0.5 flex items-center flex-shrink-0"
+              :style="themeStore.reduceMotion ? 'background: var(--accent-color);' : 'background: var(--hover-bg);'"
+            >
+              <div
+                class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+                :class="themeStore.reduceMotion ? 'translate-x-5' : 'translate-x-0'"
+              ></div>
             </button>
           </div>
 
@@ -295,10 +302,17 @@ const colorThemes = [
                 Làm đậm màu viền và văn bản để dễ đọc hơn.
               </p>
             </div>
-            <!-- Switch giả lập -->
-            <button class="w-11 h-6 rounded-full transition-colors duration-200 p-0.5 flex items-center"
-                    style="background: var(--hover-bg);">
-              <div class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200 translate-x-0"></div>
+            <!-- Switch thực tế -->
+            <button
+              type="button"
+              @click="themeStore.toggleHighContrast()"
+              class="w-11 h-6 rounded-full transition-colors duration-200 p-0.5 flex items-center flex-shrink-0"
+              :style="themeStore.highContrast ? 'background: var(--accent-color);' : 'background: var(--hover-bg);'"
+            >
+              <div
+                class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200"
+                :class="themeStore.highContrast ? 'translate-x-5' : 'translate-x-0'"
+              ></div>
             </button>
           </div>
         </div>

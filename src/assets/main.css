@@ -123,10 +123,28 @@
     position: relative;
   }
 
-  /* Apple global focus ring — always Apple Blue, never default */
+  /* Global focus ring uses active theme accent */
   *:focus-visible {
-    outline: 2px solid #0071e3;
+    outline: 2px solid var(--accent-color);
     outline-offset: 2px;
+  }
+
+  html.reduce-motion *,
+  html.reduce-motion *::before,
+  html.reduce-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  html.high-contrast {
+    --border-color: rgba(0, 0, 0, 0.22);
+    --text-secondary: rgba(0, 0, 0, 0.75);
+  }
+  html.high-contrast.dark {
+    --border-color: rgba(255, 255, 255, 0.25);
+    --text-secondary: rgba(255, 255, 255, 0.85);
   }
 
   /* ── Custom Scrollbars ── */
@@ -189,29 +207,29 @@
     box-shadow: rgba(0, 0, 0, 0.22) 3px 5px 30px 0px;
   }
 
-  /* ── Primary CTA — Apple Blue ── */
+  /* ── Primary CTA — Theme Accent ── */
   .apple-btn {
     @apply inline-flex items-center justify-center;
-    background: #0071e3;
+    background: var(--accent-color);
     color: #fff;
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 8px 18px;
-    font-size: 17px;
-    font-weight: 400;
-    letter-spacing: normal;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
     line-height: 1;
     border: 1px solid transparent;
-    transition: filter 0.2s ease, transform 0.15s ease;
+    transition: filter 0.2s ease, transform 0.15s ease, background 0.2s ease;
   }
   .apple-btn:hover {
-    filter: brightness(1.12);
+    background: var(--accent-hover);
+    filter: brightness(1.05);
   }
   .apple-btn:active {
     transform: scale(0.97);
-    background: #0077ed;
   }
   .apple-btn:focus-visible {
-    outline: 2px solid #0071e3;
+    outline: 2px solid var(--accent-color);
     outline-offset: 2px;
   }
 
@@ -237,8 +255,8 @@
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.1);
     color: #fff;
-    border-radius: 11px;
-    padding: 10px 16px;
+    border-radius: 12px;
+    padding: 11px 16px;
     font-size: 14px;
     letter-spacing: -0.224px;
     transition: border-color 0.2s ease, background 0.2s ease;
@@ -248,7 +266,7 @@
   }
   .apple-input:focus {
     outline: none;
-    border-color: #0071e3;
+    border-color: var(--accent-color);
     background: rgba(255, 255, 255, 0.1);
   }
 
@@ -256,7 +274,7 @@
   .apple-input-light {
     background: #fafafc;
     border: 3px solid rgba(0, 0, 0, 0.04);
-    border-radius: 11px;
+    border-radius: 12px;
     padding: 10px 16px;
     font-size: 14px;
     color: #1d1d1f;
@@ -265,18 +283,19 @@
   }
   .apple-input-light:focus {
     outline: none;
-    border-color: #0071e3;
+    border-color: var(--accent-color);
   }
 
   /* ── Chat message bubbles ── */
   .bubble-sent {
-    background: #0071e3;
+    background: var(--accent-color);
     color: #fff;
     border-radius: 18px 18px 4px 18px;
   }
   .bubble-received {
-    background: #272729;
-    color: #fff;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
     border-radius: 18px 18px 18px 4px;
   }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { getFileUrl } from '../../../services/api';
 import { useProfileStore } from '../../../stores/profileStore';
@@ -33,9 +33,22 @@ const props = defineProps({
   }
 });
 
+const hasError = ref(false);
+
+watch(() => props.user?.avatar, () => {
+  hasError.value = false;
+});
+
 const avatarUrl = computed(() => {
-  if (props.user?.avatar) return getFileUrl(props.user.avatar);
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(props.user?.name || 'U')}&background=random`;
+  if (hasError.value || !props.user?.avatar) return '';
+  return getFileUrl(props.user.avatar);
+});
+
+const userInitial = computed(() => {
+  const name = (props.user?.name || 'U').trim();
+  if (!name) return 'U';
+  const parts = name.split(' ');
+  return parts[parts.length - 1][0].toUpperCase();
 });
 
 const router = useRouter();
@@ -62,12 +75,24 @@ const handleAvatarClick = async () => {
     <div :class="ringClass ? `p-0.5 rounded-full ${ringClass}` : ''">
       <!-- Main Avatar Image -->
       <img
+        v-if="avatarUrl"
         :src="avatarUrl"
         alt="Avatar"
+        referrerpolicy="no-referrer"
+        @error="hasError = true"
         class="rounded-full object-cover transition-colors duration-300"
         :class="[sizeClass, { 'border-2 border-[var(--glass-bg)]': !!ringClass }]"
         style="background: var(--hover-bg);"
       />
+      <!-- Clean Initial Fallback (never shows broken image icon) -->
+      <div
+        v-else
+        class="rounded-full flex items-center justify-center font-bold select-none transition-colors duration-300"
+        :class="[sizeClass, { 'border-2 border-[var(--glass-bg)]': !!ringClass }]"
+        style="background: var(--accent-light); color: var(--accent-color);"
+      >
+        {{ userInitial }}
+      </div>
     </div>
     
     <!-- Online Indicator -->

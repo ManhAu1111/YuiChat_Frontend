@@ -99,7 +99,7 @@ const clearStatus = async () => {
 
           <!-- Icon Selector -->
           <div class="mb-6">
-            <label class="block text-sm font-medium mb-2" :style="themeStore.isDark ? 'color: rgba(255,255,255,0.7);' : 'color: rgba(0,0,0,0.7);'">Cảm xúc (Tùy chọn)</label>
+            <label class="block text-sm font-medium mb-2" style="color: var(--text-secondary);">Cảm xúc (Tùy chọn)</label>
             <div class="grid grid-cols-6 gap-2">
               <button 
                 v-for="(path, code) in STATUS_ICONS" 
@@ -107,7 +107,7 @@ const clearStatus = async () => {
                 @click="selectedIcon = selectedIcon === code ? null : code"
                 class="aspect-square rounded-full flex items-center justify-center border-2 transition-all"
                 :style="selectedIcon === code 
-                  ? (themeStore.isDark ? 'border-color: #0a84ff; background: rgba(10,132,255,0.2);' : 'border-color: #007aff; background: rgba(0,122,255,0.1);') 
+                  ? 'border-color: var(--accent-color); background: var(--accent-light);' 
                   : 'border-color: transparent;'"
               >
                 <img :src="path" class="w-7 h-7" alt="status icon" />
@@ -118,11 +118,11 @@ const clearStatus = async () => {
           <!-- Actions -->
           <div class="flex gap-3 mt-4">
             <button @click="clearStatus" class="flex-1 py-3 rounded-xl font-medium transition-colors"
-                    :style="themeStore.isDark ? 'background: rgba(255,255,255,0.05); color: #ff453a;' : 'background: rgba(255,59,48,0.1); color: #ff3b30;'">
+                    :style="themeStore.isDark ? 'background: rgba(255,69,58,0.12); color: #ff453a;' : 'background: rgba(255,59,48,0.1); color: #ff3b30;'">
               Xóa
             </button>
-            <button @click="handleSave" :disabled="isSaving" class="flex-[2] py-3 rounded-xl font-medium text-white transition-opacity flex items-center justify-center gap-2"
-                    :style="'background: #007aff;'" :class="{ 'opacity-50 cursor-not-allowed': isSaving }">
+            <button @click="handleSave" :disabled="isSaving" class="flex-[2] py-3 rounded-xl font-semibold text-white transition-opacity flex items-center justify-center gap-2"
+                    style="background: var(--accent-color);" :class="{ 'opacity-50 cursor-not-allowed': isSaving }">
               <svg v-if="isSaving" class="animate-spin w-5 h-5 text-white" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>

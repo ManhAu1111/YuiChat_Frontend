@@ -93,7 +93,8 @@ const handleStartConversation = (userId) => {
             onmouseout="this.style.background='transparent'"
           >
             <img
-              :src="user.avatar ? getFileUrl(user.avatar) : 'https://ui-avatars.com/api/?name=' + user.name + '&background=random'"
+              :src="user.avatar ? getFileUrl(user.avatar) : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name) + '&background=random'"
+              referrerpolicy="no-referrer"
               class="w-10 h-10 rounded-full object-cover flex-shrink-0"
               style="background: var(--hover-bg); min-width: 40px; min-height: 40px; aspect-ratio: 1/1;"
               :alt="user.name"

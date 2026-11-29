@@ -117,6 +117,113 @@ const handleForwardAttachment = (attachment) => {
 const handleForwardSuccess = () => {
   // Option: show a toast or alert
 };
+
+// Edit Message Modal State
+const editingMessage = ref(null);
+const editContent = ref('');
+const isSubmittingEdit = ref(false);
+const editError = ref('');
+
+const openEditModal = (msg) => {
+  editingMessage.value = msg;
+  editContent.value = msg.content || '';
+  editError.value = '';
+};
+
+const closeEditModal = () => {
+  editingMessage.value = null;
+  editContent.value = '';
+  editError.value = '';
+};
+
+const submitEditMessage = async () => {
+  if (!editingMessage.value) return;
+  const trimmed = editContent.value.trim();
+  if (!trimmed) {
+    editError.value = 'Nội dung tin nhắn không được để trống.';
+    return;
+  }
+  if (trimmed === (editingMessage.value.content || '').trim()) {
+    closeEditModal();
+    return;
+  }
+  isSubmittingEdit.value = true;
+  editError.value = '';
+  try {
+    await chatStore.editMessage(editingMessage.value._id || editingMessage.value.id, trimmed);
+    closeEditModal();
+  } catch (err) {
+    editError.value = err.response?.data?.message || 'Không thể chỉnh sửa tin nhắn. Vui lòng thử lại.';
+  } finally {
+    isSubmittingEdit.value = false;
+  }
+};
+
+// Recall Message Modal State
+const recallingMessage = ref(null);
+const isSubmittingRecall = ref(false);
+const recallError = ref('');
+
+const openRecallModal = (msg) => {
+  recallingMessage.value = msg;
+  recallError.value = '';
+};
+
+const closeRecallModal = () => {
+  recallingMessage.value = null;
+  recallError.value = '';
+};
+
+const confirmRecallMessage = async () => {
+  if (!recallingMessage.value) return;
+  isSubmittingRecall.value = true;
+  recallError.value = '';
+  try {
+    await chatStore.recallMessage(recallingMessage.value._id || recallingMessage.value.id);
+    closeRecallModal();
+  } catch (err) {
+    recallError.value = err.response?.data?.message || 'Không thể thu hồi tin nhắn. Vui lòng thử lại.';
+  } finally {
+    isSubmittingRecall.value = false;
+  }
+};
+
+// History / Audit Modal State
+const historyModalOpen = ref(false);
+const historyLoading = ref(false);
+const historyError = ref('');
+const historyData = ref(null);
+
+const openHistoryModal = async (msg) => {
+  historyModalOpen.value = true;
+  historyLoading.value = true;
+  historyError.value = '';
+  historyData.value = null;
+  try {
+    historyData.value = await chatStore.fetchMessageHistory(msg._id || msg.id);
+  } catch (err) {
+    historyError.value = err.response?.data?.message || 'Không thể tải lịch sử tin nhắn.';
+  } finally {
+    historyLoading.value = false;
+  }
+};
+
+const closeHistoryModal = () => {
+  historyModalOpen.value = false;
+  historyData.value = null;
+  historyError.value = '';
+};
+
+const formatDateTime = (dateStr) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
 </script>
 
 <template>
@@ -126,19 +233,19 @@ const handleForwardSuccess = () => {
     Received: #e9e9eb (light gray, no shadow)
   -->
   <div class="flex flex-col h-full transition-colors duration-300 relative"
-       :style="themeStore.isDark ? 'background: #000000;' : 'background: #ffffff;'">
+       style="background: var(--bg-primary);">
     
     <!-- Selection Mode Toolbar (Replaces header visually when active) -->
     <div v-if="chatStore.isSelectionMode" class="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 py-3 shadow-sm transition-colors duration-300 backdrop-blur-md"
-         :style="themeStore.isDark ? 'background: rgba(28,28,30,0.8); border-bottom: 1px solid rgba(255,255,255,0.08);' : 'background: rgba(255,255,255,0.8); border-bottom: 1px solid rgba(0,0,0,0.05);'">
+         style="background: var(--glass-bg); border-bottom: 1px solid var(--glass-border);">
       <div class="flex items-center gap-4">
-        <button @click="handleCancelSelection" class="text-sm font-medium" :style="themeStore.isDark ? 'color: #0a84ff;' : 'color: #007aff;'">Hủy</button>
-        <span class="font-semibold text-[17px]" :style="themeStore.isDark ? 'color: #ffffff;' : 'color: #1d1d1f;'">Đã chọn {{ chatStore.selectedMessageIds.length }}</span>
+        <button @click="handleCancelSelection" class="text-sm font-medium" style="color: var(--accent-color);">Hủy</button>
+        <span class="font-semibold text-[17px]" style="color: var(--text-primary);">Đã chọn {{ chatStore.selectedMessageIds.length }}</span>
       </div>
       <div class="flex items-center gap-3">
         <button @click="handleForwardSelected" :disabled="chatStore.selectedMessageIds.length === 0" 
                 class="w-8 h-8 rounded-full flex items-center justify-center transition-colors disabled:opacity-50"
-                :style="themeStore.isDark ? 'background: rgba(255,255,255,0.1); color: #ffffff;' : 'background: rgba(0,0,0,0.05); color: #1d1d1f;'">
+                style="background: var(--hover-bg); color: var(--text-primary);">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
         </button>
       </div>
@@ -160,7 +267,7 @@ const handleForwardSuccess = () => {
         <div
           ref="messageContainer"
           class="flex-1 overflow-y-auto px-5 py-6 space-y-1 transition-colors duration-300"
-          :style="themeStore.isDark ? 'background: #000000;' : 'background: #f5f5f7;'"
+          style="background: var(--bg-primary);"
         >
           <!-- Skeleton loader for messages -->
           <div v-if="chatStore.isLoadingMessages" class="space-y-4 animate-pulse">
@@ -190,16 +297,15 @@ const handleForwardSuccess = () => {
           <div v-else-if="chatStore.currentMessages.length === 0"
                class="flex flex-col items-center justify-center h-full text-center py-12">
             <div class="w-14 h-14 rounded-full flex items-center justify-center mb-4 transition-colors duration-300"
-                 :style="themeStore.isDark ? 'background: rgba(255,255,255,0.08);' : 'background: rgba(0,0,0,0.06);'">
+                 style="background: var(--hover-bg);">
               <svg class="w-7 h-7 transition-colors duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                   :style="themeStore.isDark ? 'color: rgba(255,255,255,0.4);' : 'color: rgba(0,0,0,0.24);'">
+                   style="color: var(--text-tertiary);">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4"
                       d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
               </svg>
             </div>
-            <p class="text-sm font-msdegghseegweklj., aesjgglawse klkjhedium transition-colors duration-300"
-               style="letter-spacing: -0.224px;"
-               :style="themeStore.isDark ? 'color: rgba(255,255,255,0.48);' : 'color: rgba(0,0,0,0.48);'">
+            <p class="text-sm font-medium transition-colors duration-300"
+               style="letter-spacing: -0.224px; color: var(--text-secondary);">
               Hãy bắt đầu cuộc trò chuyện!
             </p>
           </div>
@@ -217,6 +323,9 @@ const handleForwardSuccess = () => {
           :isGroup="currentConversation?.is_group || false"
           :showTimeAndStatus="isLastInSequence(idx)"
           @forward-attachment="handleForwardAttachment"
+          @edit-message="openEditModal"
+          @recall-message="openRecallModal"
+          @view-history="openHistoryModal"
         />
       </TransitionGroup>
 
@@ -250,6 +359,107 @@ const handleForwardSuccess = () => {
       @close="isForwardModalOpen = false"
       @forwarded="handleForwardSuccess"
     />
+
+    <!-- Edit Message Modal -->
+    <div v-if="editingMessage" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" @click.self="closeEditModal">
+      <div class="w-full max-w-md rounded-2xl shadow-xl border p-5" style="background: var(--bg-secondary); border-color: var(--border-color); color: var(--text-primary);">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-semibold">Chỉnh sửa tin nhắn</h3>
+          <button @click="closeEditModal" class="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <textarea
+          v-model="editContent"
+          rows="4"
+          class="w-full rounded-xl border p-3 text-sm outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+          style="background: var(--bg-primary); border-color: var(--border-color); color: var(--text-primary);"
+          placeholder="Nhập nội dung mới..."
+          @keydown.ctrl.enter.prevent="submitEditMessage"
+          @keydown.meta.enter.prevent="submitEditMessage"
+        ></textarea>
+        <p v-if="editError" class="text-xs text-red-500 mt-2">{{ editError }}</p>
+        <div class="flex justify-end gap-2 mt-4">
+          <button @click="closeEditModal" :disabled="isSubmittingEdit" class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10">
+            Hủy
+          </button>
+          <button @click="submitEditMessage" :disabled="isSubmittingEdit" class="px-4 py-2 rounded-xl text-sm font-medium text-white disabled:opacity-50" style="background: var(--accent-color);">
+            {{ isSubmittingEdit ? 'Đang lưu...' : 'Lưu thay đổi' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recall Message Confirmation Modal -->
+    <div v-if="recallingMessage" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" @click.self="closeRecallModal">
+      <div class="w-full max-w-sm rounded-2xl shadow-xl border p-5" style="background: var(--bg-secondary); border-color: var(--border-color); color: var(--text-primary);">
+        <h3 class="text-base font-semibold mb-2">Thu hồi tin nhắn?</h3>
+        <p class="text-sm opacity-75 mb-4">
+          Tin nhắn này sẽ bị thu hồi và không còn hiển thị nội dung với mọi người trong cuộc trò chuyện.
+        </p>
+        <p v-if="recallError" class="text-xs text-red-500 mb-3">{{ recallError }}</p>
+        <div class="flex justify-end gap-2">
+          <button @click="closeRecallModal" :disabled="isSubmittingRecall" class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10">
+            Hủy
+          </button>
+          <button @click="confirmRecallMessage" :disabled="isSubmittingRecall" class="px-4 py-2 rounded-xl text-sm font-medium bg-red-500 hover:bg-red-600 text-white disabled:opacity-50">
+            {{ isSubmittingRecall ? 'Đang thu hồi...' : 'Thu hồi' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- History / Audit Modal -->
+    <div v-if="historyModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" @click.self="closeHistoryModal">
+      <div class="w-full max-w-md rounded-2xl shadow-xl border p-5 max-h-[80vh] flex flex-col" style="background: var(--bg-secondary); border-color: var(--border-color); color: var(--text-primary);">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-semibold">
+            {{ historyData?.is_recalled ? 'Kiểm toán tin nhắn đã thu hồi' : 'Lịch sử chỉnh sửa' }}
+          </h3>
+          <button @click="closeHistoryModal" class="p-1 rounded-full hover:bg-black/10 dark:hover:bg-white/10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div v-if="historyLoading" class="py-8 text-center text-sm opacity-70">Đang tải dữ liệu...</div>
+        <div v-else-if="historyError" class="py-4 text-sm text-red-500">{{ historyError }}</div>
+        <div v-else-if="historyData" class="overflow-y-auto space-y-3 text-sm">
+          <div v-if="historyData.is_recalled" class="p-3 rounded-xl border bg-red-500/5 border-red-500/20">
+            <div class="text-xs font-semibold text-red-500 mb-1">Nội dung gốc trước khi thu hồi</div>
+            <p class="whitespace-pre-wrap break-words">{{ historyData.original_content || '(Không có nội dung văn bản)' }}</p>
+            <div v-if="historyData.deleted_at" class="text-[11px] opacity-60 mt-1">
+              Thu hồi lúc: {{ formatDateTime(historyData.deleted_at) }}
+            </div>
+          </div>
+
+          <div v-else class="p-3 rounded-xl border" style="background: var(--bg-primary); border-color: var(--border-color);">
+            <div class="text-xs font-semibold opacity-70 mb-1">Nội dung hiện tại</div>
+            <p class="whitespace-pre-wrap break-words">{{ historyData.current_content }}</p>
+          </div>
+
+          <div v-if="historyData.edit_history && historyData.edit_history.length > 0">
+            <div class="text-xs font-semibold opacity-70 mb-2">Các phiên bản trước ({{ historyData.edit_history.length }})</div>
+            <div class="space-y-2">
+              <div v-for="(item, idx) in historyData.edit_history" :key="idx" class="p-3 rounded-xl border" style="background: var(--bg-primary); border-color: var(--border-color);">
+                <p class="whitespace-pre-wrap break-words">{{ item.old_content }}</p>
+                <div class="text-[11px] opacity-60 mt-1">
+                  Sửa lúc: {{ formatDateTime(item.edited_at) }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="text-xs opacity-60 text-center py-2">
+            {{ historyData.is_recalled ? 'Tin nhắn này chưa từng được chỉnh sửa trước khi thu hồi.' : 'Không có lịch sử chỉnh sửa.' }}
+          </div>
+        </div>
+
+        <div class="flex justify-end mt-4 pt-2 border-t" style="border-color: var(--border-color);">
+          <button @click="closeHistoryModal" class="px-4 py-2 rounded-xl text-sm font-medium hover:bg-black/5 dark:hover:bg-white/10">
+            Đóng
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 

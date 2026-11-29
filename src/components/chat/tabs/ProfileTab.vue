@@ -198,14 +198,14 @@ const handleSave = async () => {
 </script>
 
 <template>
-  <!-- Apple Profile: Hỗ trợ chuyển đổi nền sáng tối mượt mà -->
+  <!-- Apple Profile: Hỗ trợ chuyển đổi nền sáng tối mượt mà theo đúng chủ đề -->
   <div class="relative flex flex-col h-full overflow-y-auto pb-[120px] transition-colors duration-300"
-       :style="themeStore.isDark ? 'background: #000000;' : 'background: #f5f5f7;'">
+       style="background: var(--bg-primary);">
 
     <!-- Back (mobile) -->
     <button
       class="md:hidden absolute top-4 left-4 p-2 rounded-full transition-colors z-10"
-      :style="themeStore.isDark ? 'color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.08);' : 'color: rgba(0,0,0,0.48); background: rgba(0,0,0,0.05);'"
+      style="color: var(--text-secondary); background: var(--hover-bg);"
       @click="emit('back')"
       aria-label="Quay lại"
     >
@@ -217,12 +217,11 @@ const handleSave = async () => {
     <!-- Loading -->
     <div v-if="(!authStore.user && !profileStore.viewedUser) || profileStore.isLoading" class="flex flex-col items-center justify-center flex-1 h-full">
       <svg class="w-8 h-8 animate-spin-smooth transition-colors duration-300" fill="none" viewBox="0 0 24 24">
-        <circle class="opacity-20" cx="12" cy="12" r="10" :stroke="themeStore.isDark ? '#ffffff' : '#1d1d1f'" stroke-width="3"/>
-        <path class="opacity-60" :fill="themeStore.isDark ? '#ffffff' : '#1d1d1f'" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+        <circle class="opacity-20" cx="12" cy="12" r="10" stroke="var(--text-primary)" stroke-width="3"/>
+        <path class="opacity-60" fill="var(--accent-color)" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
       </svg>
       <p class="mt-3 text-sm transition-colors duration-300"
-         style="letter-spacing: -0.224px;"
-         :style="themeStore.isDark ? 'color: rgba(255,255,255,0.4);' : 'color: rgba(0,0,0,0.4);'">
+         style="letter-spacing: -0.224px; color: var(--text-secondary);">
         Đang tải hồ sơ...
       </p>
     </div>
@@ -232,10 +231,10 @@ const handleSave = async () => {
 
       <!-- Header with Cancel/Save when editing -->
       <div v-if="isEditing" class="w-full flex justify-between items-center mb-6 px-2">
-        <button @click="toggleEdit" class="text-[15px] font-medium" :style="themeStore.isDark ? 'color: #0a84ff;' : 'color: #007aff;'">
+        <button @click="toggleEdit" class="text-[15px] font-medium" style="color: var(--text-secondary);">
           Hủy
         </button>
-        <button @click="handleSave" :disabled="isSaving" class="text-[15px] font-semibold disabled:opacity-50" :style="themeStore.isDark ? 'color: #0a84ff;' : 'color: #007aff;'">
+        <button @click="handleSave" :disabled="isSaving" class="text-[15px] font-semibold disabled:opacity-50" style="color: var(--accent-color);">
           {{ isSaving ? 'Đang lưu...' : 'Xong' }}
         </button>
       </div>
@@ -306,15 +305,14 @@ const handleSave = async () => {
           <!-- Edit profile -->
           <button
             @click="toggleEdit"
-            class="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-[10px] transition-all hover:opacity-80 active:scale-[0.98]"
-            style="font-size: 15px; letter-spacing: -0.224px;"
-            :style="themeStore.isDark ? 'background: #272729; color: #ffffff; border: 1px solid rgba(255,255,255,0.08);' : 'background: #1d1d1f; color: #ffffff;'"
+            class="w-full flex items-center justify-center gap-2 py-3 px-6 rounded-[12px] transition-all hover:opacity-90 active:scale-[0.98]"
+            style="font-size: 15px; letter-spacing: -0.224px; background: var(--accent-color); color: #ffffff;"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                     d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
             </svg>
-            <span class="font-medium">Chỉnh sửa hồ sơ</span>
+            <span class="font-semibold">Chỉnh sửa hồ sơ</span>
           </button>
 
           <!-- Logout -->
