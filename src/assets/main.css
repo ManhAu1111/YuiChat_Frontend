@@ -31,7 +31,15 @@
     --glass-bg: rgba(255, 255, 255, 0.6);
     --glass-border: rgba(0, 0, 0, 0.05);
     --hover-bg: rgba(0, 0, 0, 0.04);
+    --hover-bg-strong: rgba(0, 0, 0, 0.08);
     --border-color: rgba(0, 0, 0, 0.08);
+    --danger-color: #ef4444;
+    --danger-hover: #dc2626;
+    --danger-bg: rgba(239, 68, 68, 0.09);
+    --danger-border: rgba(239, 68, 68, 0.22);
+    --overlay-bg: rgba(0, 0, 0, 0.45);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.22);
+    --shadow-popover: 0 12px 36px rgba(0, 0, 0, 0.16);
   }
 
   html.dark {
@@ -45,8 +53,16 @@
     --accent-light: rgba(16, 185, 129, 0.2);
     --glass-bg: rgba(0, 0, 0, 0.4);
     --glass-border: rgba(255, 255, 255, 0.05);
-    --hover-bg: rgba(255, 255, 255, 0.05);
-    --border-color: rgba(255, 255, 255, 0.08);
+    --hover-bg: rgba(255, 255, 255, 0.06);
+    --hover-bg-strong: rgba(255, 255, 255, 0.12);
+    --border-color: rgba(255, 255, 255, 0.09);
+    --danger-color: #ff453a;
+    --danger-hover: #ff6961;
+    --danger-bg: rgba(255, 69, 58, 0.14);
+    --danger-border: rgba(255, 69, 58, 0.28);
+    --overlay-bg: rgba(0, 0, 0, 0.6);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+    --shadow-popover: 0 12px 36px rgba(0, 0, 0, 0.45);
   }
 
   html[data-theme="amethyst"] {
@@ -334,6 +350,204 @@
     letter-spacing: -0.224px;
     color: rgba(255, 255, 255, 0.6);
   }
+
+  /* ================================================
+     YuiChat Unified Design System (.yui-*)
+     Theme-aware surfaces, controls, modals & popovers
+     ================================================ */
+
+  /* ── Surfaces & Headers ── */
+  .yui-surface {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+  }
+
+  .yui-surface-subtle {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+  }
+
+  .yui-glass-header {
+    background: var(--glass-bg);
+    border-bottom: 1px solid var(--glass-border);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .yui-popover {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-popover);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* ── Buttons ── */
+  .yui-btn {
+    @apply inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 select-none cursor-pointer;
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-size: 14px;
+    line-height: 1.25;
+    border: 1px solid transparent;
+  }
+  .yui-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .yui-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .yui-btn-sm {
+    padding: 6px 12px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+
+  .yui-btn-primary {
+    background: var(--accent-color);
+    color: #ffffff;
+  }
+  .yui-btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .yui-btn-secondary {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+    border-color: var(--border-color);
+  }
+  .yui-btn-secondary:hover:not(:disabled) {
+    background: var(--hover-bg-strong);
+  }
+
+  .yui-btn-ghost {
+    background: transparent;
+    color: var(--text-secondary);
+  }
+  .yui-btn-ghost:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+  }
+
+  .yui-btn-danger {
+    background: var(--danger-color);
+    color: #ffffff;
+  }
+  .yui-btn-danger:hover:not(:disabled) {
+    background: var(--danger-hover);
+  }
+
+  .yui-btn-danger-soft {
+    background: var(--danger-bg);
+    color: var(--danger-color);
+    border-color: var(--danger-border);
+  }
+  .yui-btn-danger-soft:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
+
+  /* ── Circular Icon Buttons ── */
+  .yui-icon-btn {
+    @apply inline-flex items-center justify-center rounded-full transition-colors duration-150 cursor-pointer flex-shrink-0;
+    color: var(--text-secondary);
+    background: transparent;
+  }
+  .yui-icon-btn:hover:not(:disabled) {
+    background: var(--hover-bg);
+    color: var(--text-primary);
+  }
+  .yui-icon-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .yui-icon-btn-active {
+    background: var(--accent-light);
+    color: var(--accent-color);
+  }
+  .yui-icon-btn-active:hover:not(:disabled) {
+    background: var(--accent-light);
+    color: var(--accent-color);
+  }
+
+  /* ── Adaptive Inputs & Labels ── */
+  .yui-label {
+    @apply block text-xs font-medium mb-1.5;
+    color: var(--text-secondary);
+  }
+
+  .yui-input {
+    @apply w-full outline-none transition-all duration-200;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  .yui-input::placeholder {
+    color: var(--text-tertiary);
+  }
+  .yui-input:focus {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 2px var(--accent-light);
+  }
+  .yui-input:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .yui-input-pill {
+    @apply w-full outline-none transition-all duration-200 rounded-full;
+    background: var(--hover-bg);
+    color: var(--text-primary);
+    border: 1px solid transparent;
+  }
+  .yui-input-pill::placeholder {
+    color: var(--text-tertiary);
+  }
+  .yui-input-pill:focus {
+    border-color: var(--accent-color);
+    background: var(--bg-primary);
+  }
+
+  /* ── Interactive List & Menu Items ── */
+  .yui-list-item {
+    @apply transition-colors duration-150 rounded-xl cursor-pointer;
+    background: transparent;
+  }
+  .yui-list-item:hover {
+    background: var(--hover-bg);
+  }
+  .yui-list-item-selected {
+    background: var(--accent-light);
+  }
+  .yui-list-item-selected:hover {
+    background: var(--accent-light);
+  }
+
+  .yui-menu-item {
+    @apply w-full px-3 py-2 rounded-xl text-left flex items-center gap-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer;
+    color: var(--text-primary);
+    background: transparent;
+  }
+  .yui-menu-item:hover:not(:disabled) {
+    background: var(--hover-bg);
+  }
+  .yui-menu-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .yui-menu-item-danger {
+    color: var(--danger-color);
+  }
+  .yui-menu-item-danger:hover:not(:disabled) {
+    background: var(--danger-bg);
+  }
 }
 
 @layer utilities {
@@ -363,10 +577,51 @@
 }
 
 /* Hide scrollbars but keep functionality */
-.hide-scrollbar {
+.hide-scrollbar,
+.scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-.hide-scrollbar::-webkit-scrollbar {
+.hide-scrollbar::-webkit-scrollbar,
+.scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Shared Vue Transitions ── */
+.yui-modal-enter-active,
+.yui-modal-leave-active {
+  transition: opacity 0.2s ease;
+}
+.yui-modal-enter-active .yui-modal-panel,
+.yui-modal-leave-active .yui-modal-panel {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+.yui-modal-enter-from,
+.yui-modal-leave-to {
+  opacity: 0;
+}
+.yui-modal-enter-from .yui-modal-panel,
+.yui-modal-leave-to .yui-modal-panel {
+  opacity: 0;
+  transform: scale(0.95) translateY(8px);
+}
+
+.yui-pop-enter-active,
+.yui-pop-leave-active {
+  transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1), transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.yui-pop-enter-from,
+.yui-pop-leave-to {
+  opacity: 0;
+  transform: scale(0.9) translateY(4px);
+}
+
+.yui-accordion-enter-active,
+.yui-accordion-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.yui-accordion-enter-from,
+.yui-accordion-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }

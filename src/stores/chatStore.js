@@ -8,6 +8,8 @@ export const useChatStore = defineStore('chat', {
     currentMessages: [],
     messagesCache: {},
     searchResults: [],
+    conversationSearchResults: [],
+    isSearchingMessages: false,
     activeConversationId: null,
     isLoading: false,
     isSearching: false,
@@ -16,6 +18,8 @@ export const useChatStore = defineStore('chat', {
     isSelectionMode: false,
     selectedMessageIds: [],
     typingUsers: {},
+    stickerPacks: [],
+    isLoadingStickers: false,
   }),
 
   getters: {
@@ -85,7 +89,10 @@ export const useChatStore = defineStore('chat', {
               const authStore = useAuthStore();
               if (this.activeConversationId !== conversationId && newMessage.sender_id !== authStore.user?.id) {
                 this.conversations[convIndex].unread = (this.conversations[convIndex].unread || 0) + 1;
-                
+
+                const convObj = this.conversations[convIndex];
+                const isMutedNow = Boolean(convObj.is_muted) && (!convObj.muted_until || new Date(convObj.muted_until).getTime() > Date.now());
+                if (!isMutedNow) {
                 import('./notificationStore.js').then(({ useNotificationStore }) => {
                   const notificationStore = useNotificationStore();
                   const conversation = this.conversations[convIndex];
@@ -136,11 +143,11 @@ export const useChatStore = defineStore('chat', {
                     }
                   });
                 });
+                }
               }
 
-              // Đưa lên đầu danh sách
-              const [movedConv] = this.conversations.splice(convIndex, 1);
-              this.conversations.unshift(movedConv);
+              // Đưa lên đầu nhóm (giữ các hội thoại đã ghim ở trên cùng)
+              this.sortConversations();
             }
           })
           .listen('MessageDelivered', (e) => {
@@ -169,6 +176,18 @@ export const useChatStore = defineStore('chat', {
           .listen('MessageUpdated', (e) => {
             const updatedMsg = e.message || e;
             this.applyUpdatedMessage(updatedMsg);
+          })
+          .listen('GroupUpdated', (e) => {
+            const updatedConv = e.conversation;
+            if (updatedConv && updatedConv.id) {
+              const idx = this.conversations.findIndex(c => c.id === updatedConv.id);
+              if (idx !== -1) {
+                this.conversations[idx] = {
+                  ...this.conversations[idx],
+                  ...updatedConv,
+                };
+              }
+            }
           })
           .listenForWhisper('typing', (e) => {
             this.setTypingState(conversationId, e.user, e.typing);
@@ -357,6 +376,7 @@ export const useChatStore = defineStore('chat', {
       try {
         const response = await api.get('/conversations');
         this.conversations = response.data;
+        this.sortConversations();
         
         // Lắng nghe tất cả các phòng chat để nhận tin nhắn real-time mọi lúc
         this.conversations.forEach(conv => {
@@ -463,10 +483,7 @@ export const useChatStore = defineStore('chat', {
         if (convIndex !== -1) {
           this.conversations[convIndex].last_message = realMessage;
           this.conversations[convIndex].updated_at = realMessage.created_at;
-
-          // Đưa hội thoại lên đầu danh sách
-          const [movedConv] = this.conversations.splice(convIndex, 1);
-          this.conversations.unshift(movedConv);
+          this.sortConversations();
         }
 
         return realMessage;
@@ -474,6 +491,94 @@ export const useChatStore = defineStore('chat', {
         console.error('Lỗi gửi tin nhắn:', error);
 
         // NẾU LỖI: Cập nhật trạng thái thành failed
+        if (this.activeConversationId === conversationId) {
+          const index = this.currentMessages.findIndex(m => m._id === tempId || m.id === tempId);
+          if (index !== -1) {
+            this.currentMessages[index].status = 'failed';
+          }
+        }
+        throw error;
+      }
+    },
+
+    async fetchStickers(force = false) {
+      if (!force && this.stickerPacks.length > 0) return this.stickerPacks;
+      this.isLoadingStickers = true;
+      try {
+        const response = await api.get('/stickers');
+        this.stickerPacks = response.data || [];
+        return this.stickerPacks;
+      } catch (error) {
+        console.error('Lỗi tải danh sách sticker:', error);
+        return [];
+      } finally {
+        this.isLoadingStickers = false;
+      }
+    },
+
+    async sendStickerMessage(conversationId, sticker) {
+      const authStore = useAuthStore();
+      const tempId = 'temp_sticker_' + Date.now();
+      const metadata = {
+        sticker_id: sticker.id,
+        pack_id: sticker.pack_id,
+        sticker_url: sticker.image_url,
+        format: sticker.format || 'png',
+        alt: sticker.code || 'Sticker',
+      };
+
+      const tempMessage = {
+        _id: tempId,
+        id: tempId,
+        conversation_id: conversationId,
+        sender_id: authStore.user?.id,
+        content: '[Nhãn dán]',
+        type: 'sticker',
+        metadata,
+        attachments: [],
+        created_at: new Date().toISOString(),
+        status: 'sending',
+      };
+
+      if (this.activeConversationId === conversationId) {
+        this.currentMessages.push(tempMessage);
+      }
+
+      try {
+        const response = await api.post(`/conversations/${conversationId}/messages`, {
+          type: 'sticker',
+          content: '[Nhãn dán]',
+          metadata,
+        });
+
+        const realMessage = response.data;
+        realMessage.status = 'sent';
+
+        if (this.activeConversationId === conversationId) {
+          const index = this.currentMessages.findIndex(m => m._id === tempId || m.id === tempId);
+          if (index !== -1) {
+            const realExists = this.currentMessages.some(
+              m => (m._id || m.id) === (realMessage._id || realMessage.id) && !String(m.id).startsWith('temp_')
+            );
+            if (realExists) {
+              this.currentMessages.splice(index, 1);
+            } else {
+              this.currentMessages[index] = realMessage;
+            }
+          }
+        }
+
+        const convIndex = this.conversations.findIndex(c => c.id === conversationId);
+        if (convIndex !== -1) {
+          this.conversations[convIndex].last_message = realMessage;
+          this.conversations[convIndex].updated_at = realMessage.created_at;
+          const [movedConv] = this.conversations.splice(convIndex, 1);
+          this.conversations.unshift(movedConv);
+        }
+
+        return realMessage;
+      } catch (error) {
+        console.error('Lỗi gửi sticker:', error);
         if (this.activeConversationId === conversationId) {
           const index = this.currentMessages.findIndex(m => m._id === tempId || m.id === tempId);
           if (index !== -1) {
@@ -679,6 +784,124 @@ export const useChatStore = defineStore('chat', {
         console.error('Lỗi lấy lịch sử tin nhắn:', error);
         throw error;
       }
+    },
+
+    async reactToMessage(messageId, emoji) {
+      const authStore = useAuthStore();
+      const myId = Number(authStore.user?.id);
+      const myName = authStore.user?.name || 'Bạn';
+      const msgIdStr = String(messageId);
+
+      // Optimistic UI update
+      const targetMsg = this.currentMessages.find(m => String(m._id || m.id) === msgIdStr);
+      const prevReactions = targetMsg ? JSON.parse(JSON.stringify(targetMsg.reactions || [])) : null;
+
+      if (targetMsg && myId) {
+        const list = Array.isArray(targetMsg.reactions) ? [...targetMsg.reactions] : [];
+        const existingIdx = list.findIndex(r => Number(r.user_id) === myId);
+        if (existingIdx !== -1) {
+          if (list[existingIdx].emoji === emoji) {
+            list.splice(existingIdx, 1);
+          } else {
+            list[existingIdx] = { ...list[existingIdx], emoji, reacted_at: new Date().toISOString() };
+          }
+        } else {
+          list.push({ user_id: myId, user_name: myName, emoji, reacted_at: new Date().toISOString() });
+        }
+        targetMsg.reactions = list;
+      }
+
+      try {
+        const response = await api.post(`/messages/${messageId}/react`, { emoji });
+        this.applyUpdatedMessage(response.data);
+        return response.data;
+      } catch (error) {
+        if (targetMsg && prevReactions !== null) {
+          targetMsg.reactions = prevReactions;
+        }
+        console.error('Lỗi thả cảm xúc tin nhắn:', error);
+        throw error;
+      }
+    },
+
+    async searchConversationMessages(conversationId, query) {
+      const q = (query || '').trim();
+      if (!conversationId || !q) {
+        this.conversationSearchResults = [];
+        return [];
+      }
+      this.isSearchingMessages = true;
+      try {
+        const response = await api.get(`/conversations/${conversationId}/messages/search`, {
+          params: { q, limit: 30 },
+        });
+        this.conversationSearchResults = response.data?.data || [];
+        return this.conversationSearchResults;
+      } catch (error) {
+        console.error('Lỗi tìm kiếm tin nhắn trong hội thoại:', error);
+        this.conversationSearchResults = [];
+        return [];
+      } finally {
+        this.isSearchingMessages = false;
+      }
+    },
+
+    clearConversationSearch() {
+      this.conversationSearchResults = [];
+      this.isSearchingMessages = false;
+    },
+
+    sortConversations() {
+      this.conversations.sort((a, b) => {
+        const aPinned = Boolean(a.is_pinned);
+        const bPinned = Boolean(b.is_pinned);
+        if (aPinned !== bPinned) return aPinned ? -1 : 1;
+        if (aPinned && bPinned) {
+          const aPinTime = a.pinned_at ? new Date(a.pinned_at).getTime() : 0;
+          const bPinTime = b.pinned_at ? new Date(b.pinned_at).getTime() : 0;
+          if (aPinTime !== bPinTime) return bPinTime - aPinTime;
+        }
+        const aTime = a.updated_at ? new Date(a.updated_at).getTime() : 0;
+        const bTime = b.updated_at ? new Date(b.updated_at).getTime() : 0;
+        return bTime - aTime;
+      });
+    },
+
+    async togglePinConversation(conversationId) {
+      const conv = this.conversations.find(c => c.id === conversationId);
+      if (!conv) return;
+
+      const targetPin = !conv.is_pinned;
+      if (targetPin) {
+        const pinnedCount = this.conversations.filter(c => c.is_pinned).length;
+        if (pinnedCount >= 5) {
+          throw new Error('Bạn chỉ có thể ghim tối đa 5 cuộc hội thoại.');
+        }
+      }
+
+      const response = await api.patch(`/conversations/${conversationId}/pin`, {
+        is_pinned: targetPin,
+      });
+
+      conv.is_pinned = Boolean(response.data?.is_pinned);
+      conv.pinned_at = response.data?.pinned_at || null;
+      this.sortConversations();
+      return response.data;
+    },
+
+    async muteConversation(conversationId, { mute = true, duration_minutes = null, forever = false } = {}) {
+      const conv = this.conversations.find(c => c.id === conversationId);
+      if (!conv) return;
+
+      const response = await api.patch(`/conversations/${conversationId}/mute`, {
+        mute,
+        duration_minutes,
+        forever,
+      });
+
+      conv.is_muted = Boolean(response.data?.is_muted);
+      conv.muted_until = response.data?.muted_until || null;
+      return response.data;
     }
   }
 });

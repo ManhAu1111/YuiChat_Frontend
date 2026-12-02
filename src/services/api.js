@@ -74,10 +74,13 @@ window.Echo = new Echo({
 
 export const getFileUrl = (url) => {
   if (!url) return '';
+  const baseUrl = apiUrl.replace(/\/api\/?$/, '');
   if (url.includes('/storage/')) {
     const path = url.substring(url.indexOf('/storage/'));
-    const baseUrl = apiUrl.replace(/\/api\/?$/, '');
     return `${baseUrl}${path}`;
+  }
+  if (url.startsWith('storage/')) {
+    return `${baseUrl}/${url}`;
   }
   return url;
 };

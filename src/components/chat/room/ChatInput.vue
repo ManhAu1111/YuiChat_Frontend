@@ -1,8 +1,14 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed, nextTick, watch, onMounted } from 'vue';
 import { useChatStore } from '../../../stores/chatStore';
 import api from '../../../services/api';
 import AttachmentPreview from './AttachmentPreview.vue';
+import SmartEmojiSuggestionBar from './SmartEmojiSuggestionBar.vue';
+import EmojiStickerPicker from './EmojiStickerPicker.vue';
+import {
+  getEmojiSuggestions,
+  removeVietnameseTones,
+} from '../../../constants/emojiData';
 
 const props = defineProps(['conversationId']);
 const chatStore = useChatStore();
@@ -10,16 +16,181 @@ const chatStore = useChatStore();
 const messageText = ref('');
 const isSending = ref(false);
 const isFocused = ref(false);
-const selectedFiles = ref([]); // mảng các object: { id, file, previewUrl, name, size, type, isUploading, progress }
+const selectedFiles = ref([]); // { id, file, previewUrl, name, size, type, isUploading, progress }
 const fileInputRef = ref(null);
 const imageInputRef = ref(null);
 const errorMsg = ref('');
+
+// Trạng thái Emoji / Sticker Picker & Gợi ý từ khóa thông minh
+const showEmojiPicker = ref(false);
+const recentEmojis = ref([]);
+const dismissedSuggestionKey = ref('');
+
+const RECENT_EMOJI_STORAGE_KEY = 'yuichat_recent_emojis';
+
+onMounted(async () => {
+  try {
+    const saved = localStorage.getItem(RECENT_EMOJI_STORAGE_KEY);
+    if (saved) {
+      recentEmojis.value = JSON.parse(saved);
+    }
+  } catch (_) {
+    recentEmojis.value = [];
+  }
+
+  await chatStore.fetchStickers();
+});
+
+const recordRecentEmoji = (emoji) => {
+  const list = [emoji, ...recentEmojis.value.filter((item) => item !== emoji)].slice(0, 16);
+  recentEmojis.value = list;
+  try {
+    localStorage.setItem(RECENT_EMOJI_STORAGE_KEY, JSON.stringify(list));
+  } catch (_) {}
+};
+
+// Tính toán gợi ý Emoji & Hình Sticker theo nội dung đang gõ
+const rawSuggestion = computed(() => getEmojiSuggestions(messageText.value));
+
+const activeSuggestion = computed(() => {
+  if (!rawSuggestion.value) return null;
+  const key = `${rawSuggestion.value.id}:${rawSuggestion.value.matchedKeyword}`;
+  if (dismissedSuggestionKey.value === key) return null;
+  return rawSuggestion.value;
+});
+
+watch(messageText, (newVal) => {
+  if (!newVal || !newVal.trim()) {
+    dismissedSuggestionKey.value = '';
+  }
+});
+
+const dismissSuggestion = () => {
+  if (rawSuggestion.value) {
+    dismissedSuggestionKey.value = `${rawSuggestion.value.id}:${rawSuggestion.value.matchedKeyword}`;
+  }
+};
+
+// Danh sách Sticker từ DB khớp với nội dung người dùng đang gõ
+const suggestedDynamicStickers = computed(() => {
+  const text = removeVietnameseTones(messageText.value.trim());
+  if (text.length < 2 || !chatStore.stickerPacks?.length) return [];
+
+  const words = text.split(/\s+/).slice(-6).join(' ');
+  const matched = [];
+  const seenIds = new Set();
+
+  for (const pack of chatStore.stickerPacks) {
+    for (const st of pack.stickers || []) {
+      const kws = Array.isArray(st.keywords) ? st.keywords : [];
+      const hit = kws.some((kw) => {
+        const kwNorm = removeVietnameseTones(kw);
+        return kwNorm && (words.includes(kwNorm) || text.endsWith(kwNorm));
+      });
+      if (hit && !seenIds.has(st.id)) {
+        seenIds.add(st.id);
+        matched.push(st);
+      }
+      if (matched.length >= 4) return matched;
+    }
+  }
+  return matched;
+});
+
+const sendDynamicSticker = async (sticker, sendWithCurrentText = false) => {
+  if (!props.conversationId || !sticker) return;
+  showEmojiPicker.value = false;
+
+  const currentText = messageText.value.trim();
+  if (sendWithCurrentText && currentText) {
+    messageText.value = '';
+    chatStore.broadcastTyping(props.conversationId, false);
+    nextTick(() => {
+      const el = document.getElementById('chat-message-input');
+      if (el) el.style.height = 'auto';
+    });
+    try {
+      await chatStore.sendMessage(props.conversationId, currentText);
+      await chatStore.sendStickerMessage(props.conversationId, sticker);
+    } catch (err) {
+      errorMsg.value = 'Không thể gửi nhãn dán. Thử lại sau!';
+    }
+    return;
+  }
+
+  try {
+    await chatStore.sendStickerMessage(props.conversationId, sticker);
+  } catch (err) {
+    errorMsg.value = 'Không thể gửi nhãn dán. Thử lại sau!';
+  }
+};
+
+// Chèn Emoji vào vị trí con trỏ của ô nhập tin nhắn
+const insertEmojiAtCursor = (emoji) => {
+  recordRecentEmoji(emoji);
+  const el = document.getElementById('chat-message-input');
+  if (!el) {
+    messageText.value += emoji;
+    return;
+  }
+
+  const start = el.selectionStart ?? messageText.value.length;
+  const end = el.selectionEnd ?? messageText.value.length;
+  const before = messageText.value.slice(0, start);
+  const after = messageText.value.slice(end);
+
+  const needSpace = before.length > 0 && !/\s$/.test(before);
+  const inserted = (needSpace ? ' ' : '') + emoji;
+
+  messageText.value = before + inserted + after;
+
+  nextTick(() => {
+    el.focus();
+    const newCursorPos = start + inserted.length;
+    el.setSelectionRange(newCursorPos, newCursorPos);
+    autoResize(el);
+  });
+};
+
+// Gửi nhanh Hình Sticker / Jumbo Emoji ngay lập tức vào phòng chat
+const sendQuickStickerOrEmoji = async (emojiChar, sendWithCurrentText = false) => {
+  if (!props.conversationId) return;
+  recordRecentEmoji(emojiChar);
+  showEmojiPicker.value = false;
+
+  const currentText = messageText.value.trim();
+
+  if (sendWithCurrentText && currentText) {
+    messageText.value = '';
+    chatStore.broadcastTyping(props.conversationId, false);
+    nextTick(() => {
+      const el = document.getElementById('chat-message-input');
+      if (el) el.style.height = 'auto';
+    });
+
+    try {
+      await chatStore.sendMessage(props.conversationId, currentText);
+      await chatStore.sendMessage(props.conversationId, emojiChar);
+    } catch (err) {
+      errorMsg.value = 'Không thể gửi tin nhắn. Thử lại sau!';
+      console.error(err);
+    }
+    return;
+  }
+
+  try {
+    await chatStore.sendMessage(props.conversationId, emojiChar);
+  } catch (err) {
+    errorMsg.value = 'Không thể gửi biểu tượng. Thử lại sau!';
+    console.error(err);
+  }
+};
 
 let typingTimeout = null;
 
 const handleInput = (event) => {
   autoResize(event);
-  
+
   if (!typingTimeout && messageText.value.trim().length > 0) {
     chatStore.broadcastTyping(props.conversationId, true);
     typingTimeout = setTimeout(() => {
@@ -38,27 +209,28 @@ const autoResize = (event) => {
   const el = event.target || event;
   if (!el) return;
   el.style.height = 'auto';
-  el.style.height = (el.scrollHeight) + 'px';
+  el.style.height = el.scrollHeight + 'px';
 };
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
-const MAX_FILE_SIZE  = 50 * 1024 * 1024; // 50 MB
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 const MAX_IMAGES = 9;
 const MAX_FILES = 3;
 
-// Mở file picker
 const openFilePicker = () => fileInputRef.value?.click();
 const openImagePicker = () => imageInputRef.value?.click();
 
-// Xử lý khi user chọn file
 const onFileSelected = (event) => {
   const files = Array.from(event.target.files || []);
   if (!files.length) return;
   errorMsg.value = '';
 
-  let currentType = selectedFiles.value.length > 0 
-    ? (selectedFiles.value[0].type.startsWith('image/') ? 'image' : 'file') 
-    : null;
+  let currentType =
+    selectedFiles.value.length > 0
+      ? selectedFiles.value[0].type.startsWith('image/')
+        ? 'image'
+        : 'file'
+      : null;
 
   for (const file of files) {
     const isImage = file.type.startsWith('image/');
@@ -98,16 +270,13 @@ const onFileSelected = (event) => {
     });
   }
 
-  // Reset input để có thể chọn lại cùng file
   event.target.value = '';
-  
-  // Focus lại input để người dùng có thể nhấn Enter gửi luôn
+
   nextTick(() => {
     document.getElementById('chat-message-input')?.focus();
   });
 };
 
-// Xóa file đã chọn
 const removeFile = (index) => {
   const file = selectedFiles.value[index];
   if (file?.previewUrl) {
@@ -119,7 +288,6 @@ const removeFile = (index) => {
   }
 };
 
-// Upload file lên server
 const uploadFile = async (fileObj) => {
   const formData = new FormData();
   formData.append('file', fileObj.file);
@@ -140,29 +308,27 @@ const uploadFile = async (fileObj) => {
   }
 };
 
-// Gửi tin nhắn (text hoặc file)
 const sendMessage = async () => {
   const hasText = messageText.value.trim();
   const hasFiles = selectedFiles.value.length > 0;
   if ((!hasText && !hasFiles) || isSending.value) return;
 
-  const isUploadingAny = selectedFiles.value.some(f => f.isUploading);
-  if (isUploadingAny) return; // Wait until all are done or don't allow sending while uploading
+  const isUploadingAny = selectedFiles.value.some((f) => f.isUploading);
+  if (isUploadingAny) return;
 
   errorMsg.value = '';
 
   if (hasFiles) {
     isSending.value = true;
     try {
-      // Upload tất cả các file
-      const uploadPromises = selectedFiles.value.map(fileObj => uploadFile(fileObj));
+      const uploadPromises = selectedFiles.value.map((fileObj) => uploadFile(fileObj));
       const results = await Promise.all(uploadPromises);
 
-      const attachments = results.map(res => ({
+      const attachments = results.map((res) => ({
         file_url: res.url,
         file_name: res.file_name,
         file_type: res.file_type,
-        file_size: res.file_size
+        file_size: res.file_size,
       }));
 
       const msgType = selectedFiles.value[0].type.startsWith('image/') ? 'image' : 'file';
@@ -179,22 +345,20 @@ const sendMessage = async () => {
         clearTimeout(typingTimeout);
         typingTimeout = null;
       }
-      
-      selectedFiles.value.forEach(f => {
+
+      selectedFiles.value.forEach((f) => {
         if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
       });
       selectedFiles.value = [];
-      
-      // Delay focus restore after re-enabling
+
       setTimeout(() => {
         const el = document.getElementById('chat-message-input');
         if (el) {
-            el.style.height = 'auto';
-            const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-            if (!isMobile) el.focus();
+          el.style.height = 'auto';
+          const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+          if (!isMobile) el.focus();
         }
       }, 50);
-
     } catch (err) {
       errorMsg.value = 'Không thể gửi file. Thử lại sau!';
       console.error(err);
@@ -202,7 +366,6 @@ const sendMessage = async () => {
       isSending.value = false;
     }
   } else {
-    // Chỉ gửi text (Optimistic UI, không block input)
     const content = messageText.value;
     messageText.value = '';
     chatStore.broadcastTyping(props.conversationId, false);
@@ -210,54 +373,71 @@ const sendMessage = async () => {
       clearTimeout(typingTimeout);
       typingTimeout = null;
     }
-    
+
     nextTick(() => {
       const el = document.getElementById('chat-message-input');
       if (el) {
-          el.style.height = 'auto';
-          const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-          if (!isMobile) el.focus();
+        el.style.height = 'auto';
+        const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+        if (!isMobile) el.focus();
       }
     });
 
-    chatStore.sendMessage(props.conversationId, content).catch(err => {
+    chatStore.sendMessage(props.conversationId, content).catch((err) => {
       errorMsg.value = 'Không thể gửi. Thử lại sau!';
       console.error(err);
     });
   }
 };
 
-// Xử lý sự kiện nhấn Enter
 const handleEnter = (event) => {
   const isMobile = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
-  
+
   if (!isMobile) {
-    // Trên máy tính:
-    if (event.shiftKey) {
-        // Shift + Enter: cho phép xuống dòng
-        return;
-    }
-    // Enter (không Shift): ngăn xuống dòng và gửi tin
+    if (event.shiftKey) return;
     event.preventDefault();
     sendMessage();
   }
-  // Trên điện thoại: không gọi preventDefault() để textarea tự động thêm dòng mới khi nhấn Enter
 };
 </script>
 
 <template>
-  <div class="flex-shrink-0 transition-colors duration-300 pb-4 pt-2 px-4 relative z-10"
-       style="background: linear-gradient(to top, var(--bg-primary) 30%, transparent);">
-    
+  <div
+    class="flex-shrink-0 transition-colors duration-300 pb-4 pt-2 px-4 relative z-20"
+    style="background: linear-gradient(to top, var(--bg-primary) 30%, transparent);"
+  >
     <!-- Thông báo lỗi -->
     <p v-if="errorMsg" class="px-2 pb-2 text-xs text-red-500 font-medium">{{ errorMsg }}</p>
 
-    <!-- Command Bar Container -->
-    <div class="flex flex-col transition-all duration-300 rounded-[24px] overflow-hidden"
-         :style="isFocused 
-            ? 'background: var(--bg-primary); border: 1px solid var(--accent-color); box-shadow: 0 4px 20px rgba(0,0,0,0.1);' 
-            : 'background: var(--bg-secondary); border: 1px solid var(--border-color);'">
+    <!-- Thanh gợi ý Emoji & Sticker thông minh -->
+    <SmartEmojiSuggestionBar
+      :suggestion="activeSuggestion"
+      :dynamicStickers="suggestedDynamicStickers"
+      @dismiss="dismissSuggestion"
+      @send-dynamic-sticker="sendDynamicSticker"
+      @send-quick-emoji="sendQuickStickerOrEmoji"
+      @insert-emoji="insertEmojiAtCursor"
+    />
 
+    <!-- Bảng chọn Emoji & Sticker đầy đủ -->
+    <EmojiStickerPicker
+      :isOpen="showEmojiPicker"
+      :recentEmojis="recentEmojis"
+      @close="showEmojiPicker = false"
+      @send-dynamic-sticker="sendDynamicSticker"
+      @send-quick-emoji="sendQuickStickerOrEmoji"
+      @insert-emoji="insertEmojiAtCursor"
+    />
+
+    <!-- Command Bar Container -->
+    <div
+      class="flex flex-col transition-all duration-300 rounded-[24px] overflow-hidden"
+      :style="
+        isFocused
+          ? 'background: var(--bg-primary); border: 1px solid var(--accent-color); box-shadow: 0 4px 20px rgba(0,0,0,0.1);'
+          : 'background: var(--bg-secondary); border: 1px solid var(--border-color);'
+      "
+    >
       <!-- Preview file đã chọn -->
       <div v-if="selectedFiles.length > 0" class="flex overflow-x-auto px-2 py-2 gap-2 scrollbar-hide">
         <AttachmentPreview
@@ -270,7 +450,6 @@ const handleEnter = (event) => {
 
       <!-- Input row -->
       <div class="flex items-end gap-2 px-2 py-2">
-
         <!-- Hidden file/image inputs -->
         <input
           ref="imageInputRef"
@@ -291,35 +470,55 @@ const handleEnter = (event) => {
 
         <!-- Action Buttons (Left) -->
         <div class="flex items-center pb-[2px]">
-          <!-- Nút đính kèm ảnh -->
           <button
-            @click="openImagePicker"
+            type="button"
+            id="chat-emoji-picker-btn"
+            @click.stop="showEmojiPicker = !showEmojiPicker"
             :disabled="isSending"
-            class="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-full transition-colors"
-            style="color: var(--text-secondary);"
-            onmouseover="this.style.background='var(--hover-bg)'"
-            onmouseout="this.style.background='transparent'"
-            aria-label="Đính kèm ảnh"
+            class="yui-icon-btn w-9 h-9"
+            :class="{ 'yui-icon-btn-active': showEmojiPicker }"
+            aria-label="Chọn Emoji & Sticker"
+            title="Chọn Emoji & Sticker"
           >
-            <svg class="w-[20px] h-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            <svg class="w-[21px] h-[21px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+                d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
             </svg>
           </button>
 
-          <!-- Nút đính kèm file -->
+          <button
+            @click="openImagePicker"
+            :disabled="isSending"
+            class="yui-icon-btn w-9 h-9"
+            aria-label="Đính kèm ảnh"
+          >
+            <svg class="w-[20px] h-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+          </button>
+
           <button
             @click="openFilePicker"
             :disabled="isSending"
-            class="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-full transition-colors"
-            style="color: var(--text-secondary);"
-            onmouseover="this.style.background='var(--hover-bg)'"
-            onmouseout="this.style.background='transparent'"
+            class="yui-icon-btn w-9 h-9"
             aria-label="Đính kèm tệp"
           >
             <svg class="w-[20px] h-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.8"
+                d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"
+              />
             </svg>
           </button>
         </div>
@@ -331,7 +530,7 @@ const handleEnter = (event) => {
             v-model="messageText"
             @keydown.enter="handleEnter"
             @input="handleInput"
-            :placeholder="selectedFiles.length > 0 ? `Đã chọn ${selectedFiles.length} tệp đính kèm...` : 'Nhập tin nhắn...'"
+            :placeholder="selectedFiles.length > 0 ? `Đã chọn ${selectedFiles.length} tệp đính kèm...` : 'Nhập tin nhắn (VD: chúc mừng sinh nhật)...'"
             class="w-full bg-transparent px-2 py-1.5 text-[15px] outline-none resize-none scrollbar-hide"
             rows="1"
             style="color: var(--text-primary); max-height: 120px;"
@@ -347,20 +546,18 @@ const handleEnter = (event) => {
             <button
               v-if="messageText.trim() || selectedFiles.length > 0"
               @click="sendMessage"
-              :disabled="isSending || selectedFiles.some(f => f.isUploading)"
+              :disabled="isSending || selectedFiles.some((f) => f.isUploading)"
               id="chat-send-btn"
               class="flex items-center justify-center w-8 h-8 rounded-full transition-all active:scale-90 disabled:opacity-50 shadow-sm"
               style="background: var(--accent-color);"
               aria-label="Gửi"
             >
-              <!-- Spinner khi đang upload/gửi -->
               <svg v-if="isSending" class="w-[18px] h-[18px] text-white animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              <!-- Icon gửi bình thường -->
               <svg v-else class="w-[16px] h-[16px] text-white ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19V5M5 12l7-7 7 7"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19V5M5 12l7-7 7 7" />
               </svg>
             </button>
           </Transition>
@@ -379,13 +576,5 @@ const handleEnter = (event) => {
 .send-fade-leave-to {
   opacity: 0;
   transform: scale(0.7);
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 </style>

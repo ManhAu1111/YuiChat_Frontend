@@ -25,14 +25,10 @@ const handleMarkAsRead = async (notification) => {
   <div class="flex flex-col h-full transition-colors duration-300"
        style="background: var(--bg-primary);">
     <!-- Header -->
-    <div class="h-[68px] flex items-center px-5 flex-shrink-0 justify-between transition-colors duration-300 relative z-10"
-         style="background: var(--glass-bg); border-bottom: 1px solid var(--glass-border); backdrop-filter: saturate(180%) blur(20px);">
+    <div class="yui-glass-header h-[68px] flex items-center px-5 flex-shrink-0 justify-between transition-colors duration-300 relative z-10">
       <div class="flex items-center">
         <button
-          class="md:hidden p-1.5 mr-3 rounded-full transition-colors"
-          style="color: var(--text-secondary);"
-          onmouseover="this.style.background='var(--hover-bg)'"
-          onmouseout="this.style.background='transparent'"
+          class="yui-icon-btn md:hidden w-8 h-8 mr-3"
           @click="emit('back')"
           aria-label="Quay lại"
         >

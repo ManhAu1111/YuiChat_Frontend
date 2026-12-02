@@ -51,10 +51,8 @@ const fileUrl = computed(() => {
 
 <template>
   <div
-    class="flex items-center gap-3 px-3 py-2.5 rounded-[12px] transition-colors group relative cursor-pointer"
-    style="background: var(--hover-bg); border: 1px solid var(--glass-border);"
-    onmouseover="this.style.background='var(--glass-bg)'"
-    onmouseout="this.style.background='var(--hover-bg)'"
+    class="yui-list-item flex items-center gap-3 px-3 py-2.5 rounded-[12px] group relative"
+    style="border: 1px solid var(--border-color);"
     @click="handleDownload"
   >
     <!-- File type badge -->

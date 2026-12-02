@@ -187,7 +187,7 @@ export const useAuthStore = defineStore('auth', {
     },
     startListeningToUserStatus() {
       if (window.Echo) {
-        window.Echo.channel('user-status')
+        window.Echo.private('user-status')
           .listen('.UserOnlineStatusChanged', (e) => {
             const { userId, isOnline, lastActiveAt } = e;
             const chatStore = useChatStore();

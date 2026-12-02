@@ -261,7 +261,7 @@ async function handleUnfriend() {
 }
 
 .fb-btn:focus-visible {
-  outline: 2px solid #0071e3;
+  outline: 2px solid var(--accent-color);
   outline-offset: 2px;
 }
 
@@ -270,60 +270,60 @@ async function handleUnfriend() {
   opacity: 0.6;
 }
 
-/* ── Primary (Apple Blue) ── */
+/* ── Primary (Theme Accent) ── */
 .fb-btn--primary {
-  background: #0071e3;
+  background: var(--accent-color);
   color: #ffffff;
   border-color: transparent;
 }
 
 .fb-btn--primary:not(:disabled):hover {
-  background: #0077ed;
+  background: var(--accent-hover);
 }
 
 .fb-btn--primary:not(:disabled):active {
-  background: #006edb;
+  transform: scale(0.97);
 }
 
-/* ── Requested (muted blue — communicates "done / waiting") ── */
+/* ── Requested (muted accent — communicates "done / waiting") ── */
 .fb-btn--requested {
-  background: rgba(0, 113, 227, 0.12);
-  color: #0071e3;
-  border-color: rgba(0, 113, 227, 0.2);
+  background: var(--accent-light);
+  color: var(--accent-color);
+  border-color: var(--accent-light);
 }
 
 /* ── Secondary (neutral — "Friends" badge) ── */
 .fb-btn--secondary {
-  background: rgba(0, 0, 0, 0.06);
-  color: rgba(0, 0, 0, 0.6);
-  border-color: rgba(0, 0, 0, 0.08);
+  background: var(--hover-bg);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
 }
 
 /* ── Ghost (outline only) ── */
 .fb-btn--ghost {
   background: transparent;
-  color: rgba(0, 0, 0, 0.6);
-  border-color: rgba(0, 0, 0, 0.15);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
 }
 
 .fb-btn--ghost:not(:disabled):hover {
-  background: rgba(0, 0, 0, 0.05);
-  border-color: rgba(0, 0, 0, 0.2);
+  background: var(--hover-bg);
+  color: var(--text-primary);
 }
 
 .fb-btn--ghost:not(:disabled):active {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--hover-bg-strong);
 }
 
-/* Danger variant of ghost — used for "Unfriend" */
+/* Danger variant of ghost — used for "Unfriend" / "Cancel" / "Decline" */
 .fb-btn--ghost.fb-btn--danger {
-  color: #c0392b;       /* accessible red, not in Apple palette but universally understood */
-  border-color: rgba(192, 57, 43, 0.25);
+  color: var(--danger-color);
+  border-color: var(--danger-border);
 }
 
 .fb-btn--ghost.fb-btn--danger:not(:disabled):hover {
-  background: rgba(192, 57, 43, 0.06);
-  border-color: rgba(192, 57, 43, 0.35);
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
 }
 
 /* ── Icon inside buttons ── */
@@ -338,8 +338,8 @@ async function handleUnfriend() {
   display: inline-block;
   width: 13px;
   height: 13px;
-  border: 2px solid rgba(0, 0, 0, 0.2);
-  border-top-color: rgba(0, 0, 0, 0.7);
+  border: 2px solid var(--border-color);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: fb-spin 0.65s linear infinite;
 }
@@ -351,32 +351,5 @@ async function handleUnfriend() {
 
 @keyframes fb-spin {
   to { transform: rotate(360deg); }
-}
-
-/*
- * Dark context override — when this component sits inside the dark sidebar
- * (background: #1d1d1f / #000).  Parent adds data-theme="dark" or a
- * .dark-surface class to enable these overrides.
- */
-:global(.apple-sidebar) .fb-btn--ghost,
-:global(.dark-surface) .fb-btn--ghost,
-:global(.apple-sidebar) .fb-btn--secondary,
-:global(.dark-surface) .fb-btn--secondary {
-  color: rgba(255, 255, 255, 0.55);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-:global(.apple-sidebar) .fb-btn--ghost:not(:disabled):hover,
-:global(.dark-surface) .fb-btn--ghost:not(:disabled):hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: rgba(255, 255, 255, 0.8);
-}
-
-:global(.apple-sidebar) .fb-btn--requested,
-:global(.dark-surface) .fb-btn--requested {
-  background: rgba(0, 113, 227, 0.18);
-  color: #2997ff; /* bright blue for dark bg per DESIGN.md */
-  border-color: rgba(41, 151, 255, 0.3);
 }
 </style>

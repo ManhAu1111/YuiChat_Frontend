@@ -59,10 +59,8 @@ const formattedSize = computed(() => {
     <button
       v-if="!file.isUploading"
       @click="emit('remove')"
-      class="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center transition-colors"
-      style="color: var(--text-secondary); background: var(--bg-secondary);"
-      onmouseover="this.style.background='var(--hover-bg)'"
-      onmouseout="this.style.background='var(--bg-secondary)'"
+      class="yui-icon-btn absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7"
+      style="background: var(--bg-secondary);"
       aria-label="Xóa file"
     >
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

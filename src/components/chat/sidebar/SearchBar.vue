@@ -44,20 +44,14 @@ const handleStartConversation = (userId) => {
         v-model="searchQuery"
         type="text"
         placeholder="Tìm kiếm"
-        class="w-full pl-[38px] py-[9px] text-[15px] transition-all duration-300 rounded-full outline-none border border-transparent"
-        style="background: var(--hover-bg); color: var(--text-primary);"
-        onfocus="this.style.borderColor='var(--accent-color)';"
-        onblur="this.style.borderColor='transparent';"
+        class="yui-input-pill pl-[38px] pr-4 py-[9px] text-[15px]"
       />
     </div>
 
     <!-- Create Group Button -->
-    <button 
+    <button
       @click="$emit('open-create-group')"
-      class="p-2 rounded-full transition-colors flex-shrink-0"
-      style="color: var(--text-secondary);"
-      onmouseover="this.style.background='var(--hover-bg)'"
-      onmouseout="this.style.background='transparent'"
+      class="yui-icon-btn w-9 h-9"
       title="Tạo nhóm chat"
     >
       <svg class="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,8 +61,7 @@ const handleStartConversation = (userId) => {
 
     <!-- Search results dropdown -->
     <div v-if="searchQuery && (chatStore.searchResults.length > 0 || chatStore.isSearching)"
-         class="absolute left-4 right-4 top-[64px] z-50 rounded-[16px] py-2 overflow-hidden animate-slide-down transition-all duration-300 shadow-[0_12px_40px_rgba(0,0,0,0.15)]"
-         style="background: var(--glass-bg); backdrop-filter: saturate(180%) blur(20px); border: 1px solid var(--glass-border);">
+         class="yui-popover absolute left-4 right-4 top-[64px] z-50 rounded-[16px] py-2 overflow-hidden animate-slide-down transition-all duration-300">
 
       <div v-if="chatStore.isSearching" class="px-4 py-4 flex justify-center items-center gap-2 transition-colors duration-300"
            style="color: var(--text-tertiary);">
@@ -86,11 +79,8 @@ const handleStartConversation = (userId) => {
         >
           <!-- Avatar — click to open conversation -->
           <button
-            class="flex items-center gap-3 flex-1 min-w-0 text-left transition-colors rounded-[12px] px-2 py-2"
-            style="border: none; background: transparent;"
+            class="yui-list-item flex items-center gap-3 flex-1 min-w-0 text-left px-2 py-2"
             @click="handleStartConversation(user.id)"
-            onmouseover="this.style.background='var(--hover-bg)'"
-            onmouseout="this.style.background='transparent'"
           >
             <img
               :src="user.avatar ? getFileUrl(user.avatar) : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.name) + '&background=random'"
